@@ -28,6 +28,10 @@ float ax, ay, az, gx, gy, gz, t;
 #define TEXT_MAX 100
 #define CONFIRM_CHAR (1u << 0)  // Unsigned ints
 #define CONFIRM_SPACE (1u << 1) // Unsigned ints
+#define CONFIRM_DOUBLE (1u << 2)
+#define DOUBLE_PRESS_MS 400 // Max gap between the two presses
+#define DEBOUNCE_MS 30      // Ignore bounces shorter than this
+#define MORSE_UNIT_MS 200   // Len of one dot
 
 typedef struct {
   const char *morse;
@@ -39,24 +43,77 @@ const char dash = '-';
 
 static TaskHandle_t hSensorTask = NULL;
 
+static const MorseCode morseLookupTable[] = {
+    {".-", 'A'},    {"-...", 'B'},  {"-.-.", 'C'},  {"-..", 'D'},
+    {".", 'E'},     {"..-.", 'F'},  {"--.", 'G'},   {"....", 'H'},
+    {"..", 'I'},    {".---", 'J'},  {"-.-", 'K'},   {".-..", 'L'},
+    {"--", 'M'},    {"-.", 'N'},    {"---", 'O'},   {".--.", 'P'},
+    {"--.-", 'Q'},  {".-.", 'R'},   {"...", 'S'},   {"-", 'T'},
+    {"..-", 'U'},   {"...-", 'V'},  {".--", 'W'},   {"-..-", 'X'},
+    {"-.--", 'Y'},  {"--..", 'Z'},  {"-----", '0'}, {".----", '1'},
+    {"..---", '2'}, {"...--", '3'}, {"....-", '4'}, {".....", '5'},
+    {"-....", '6'}, {"--...", '7'}, {"---..", '8'}, {"----.", '9'},
+};
+
 static void btn_fxn(uint gpio, uint32_t eventMask) {
-  uint32_t bit = (gpio == BUTTON1) ? CONFIRM_CHAR : CONFIRM_SPACE;
+  static uint32_t lastSpaceMs = 0;
+  static bool armed = false; // true after a first press, waiting for the second
+  uint32_t bit;
+
+  if (gpio == BUTTON1) {
+    bit = CONFIRM_CHAR;
+  } else {
+    uint32_t now = to_ms_since_boot(get_absolute_time());
+    uint32_t diff = now - lastSpaceMs;
+    if (diff < DEBOUNCE_MS) {
+      return; // button bounce
+    }
+    bit = CONFIRM_SPACE;
+    if (armed && diff < DOUBLE_PRESS_MS) {
+      bit |= CONFIRM_DOUBLE;
+      armed = false; // a third press starts a new sequence
+    } else {
+      armed = true;
+    }
+    lastSpaceMs = now;
+  }
+
   BaseType_t woken = pdFALSE;
   xTaskNotifyFromISR(hSensorTask, bit, eSetBits, &woken);
   portYIELD_FROM_ISR(woken);
 }
+
+static const char *char_to_morse(char c) {
+  for (size_t i = 0; i < sizeof(morseLookupTable) / sizeof(morseLookupTable[0]);
+       i++) {
+    if (morseLookupTable[i].character == c) {
+      return morseLookupTable[i].morse;
+    }
+  }
+  return NULL;
+}
+
+static void blink_led_from_text(const char *text) {
+  for (const char *p = text; *p != '\0'; p++) {
+    if (*p == ' ') {
+      vTaskDelay(pdMS_TO_TICKS(4 * MORSE_UNIT_MS));
+      continue;
+    }
+    const char *morse_seq = char_to_morse(*p);
+    if (morse_seq == NULL) {
+      continue;
+    }
+    for (const char *symbol = morse_seq; *symbol != '\0'; symbol++) {
+      set_red_led_status(true);
+      vTaskDelay(pdMS_TO_TICKS((*symbol == dash ? 3 : 1) * MORSE_UNIT_MS));
+      set_red_led_status(false);
+      vTaskDelay(pdMS_TO_TICKS(MORSE_UNIT_MS));
+    }
+    vTaskDelay(pdMS_TO_TICKS(2 * MORSE_UNIT_MS));
+  }
+}
+
 static void gyro_task(void *arg) {
-  static const MorseCode morseLookupTable[] = {
-      {".-", 'A'},    {"-...", 'B'},  {"-.-.", 'C'},  {"-..", 'D'},
-      {".", 'E'},     {"..-.", 'F'},  {"--.", 'G'},   {"....", 'H'},
-      {"..", 'I'},    {".---", 'J'},  {"-.-", 'K'},   {".-..", 'L'},
-      {"--", 'M'},    {"-.", 'N'},    {"---", 'O'},   {".--.", 'P'},
-      {"--.-", 'Q'},  {".-.", 'R'},   {"...", 'S'},   {"-", 'T'},
-      {"..-", 'U'},   {"...-", 'V'},  {".--", 'W'},   {"-..-", 'X'},
-      {"-.--", 'Y'},  {"--..", 'Z'},  {"-----", '0'}, {".----", '1'},
-      {"..---", '2'}, {"...--", '3'}, {"....-", '4'}, {".....", '5'},
-      {"-....", '6'}, {"--...", '7'}, {"---..", '8'}, {"----.", '9'},
-  };
 
   static char symbols[MAX_MORSE_SIZE + 1] = {0};
   static int symLen = 0;
@@ -126,7 +183,21 @@ static void gyro_task(void *arg) {
         symbols[0] = '\0';
         redraw = true;
       }
-      if (bits & CONFIRM_SPACE) {
+      if (bits & CONFIRM_DOUBLE) {
+        if (textLen > 0 && text[textLen - 1] == ' ') {
+          text[--textLen] = '\0';
+        }
+        blink_led_from_text(text);
+
+        textLen = 0;
+        text[0] = '\0';
+        symLen = 0;
+        symbols[0] = '\0';
+
+        ulTaskNotifyValueClear(NULL, 0xFFFFFFFFu);
+        redraw = true;
+
+      } else if (bits & CONFIRM_SPACE) {
         if (textLen < TEXT_MAX) {
           text[textLen++] = ' ';
           text[textLen] = '\0';
@@ -155,6 +226,7 @@ int main() {
   init_button1();
   init_button2();
   init_display();
+  init_red_led();
 
   // Create the tasks with xTaskCreate
   BaseType_t result = xTaskCreate(
