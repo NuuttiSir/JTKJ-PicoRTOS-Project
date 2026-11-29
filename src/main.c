@@ -148,6 +148,7 @@ static void gyro_task(void *arg) {
         if (symLen < MAX_MORSE_SIZE) {
           symbols[symLen++] = dash;
           symbols[symLen] = '\0';
+          printf("-\n");
           redraw = true;
         }
         programState = GOT_DATA;
@@ -155,6 +156,7 @@ static void gyro_task(void *arg) {
         if (symLen < MAX_MORSE_SIZE) {
           symbols[symLen++] = dot;
           symbols[symLen] = '\0';
+          printf(".\n");
           redraw = true;
         }
         programState = GOT_DATA;
@@ -199,13 +201,13 @@ static void gyro_task(void *arg) {
 
       } else if (bits & CONFIRM_SPACE) {
         if (textLen < TEXT_MAX) {
+          printf("SPACE\n");
           text[textLen++] = ' ';
           text[textLen] = '\0';
           redraw = true;
         }
       }
     }
-    // Redraw
     if (redraw) {
       clear_display();
       write_text_xy(0, 0, symbols);
