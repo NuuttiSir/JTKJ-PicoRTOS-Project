@@ -14,16 +14,9 @@
 
 #define DEFAULT_STACK_SIZE 2048
 #define CDC_ITF_TX 1
-
 #define WAITING_TRESHOLD_DPS 10
 // Katso ideas.md missa puhutaan vasen oikea heilautuksista
 #define DATA_REGISTER_TRESHOLD_DPS 200
-
-typedef enum { WAITING, GOT_DATA } State;
-State programState = GOT_DATA;
-
-float ax, ay, az, gx, gy, gz, t;
-
 #define MAX_MORSE_SIZE 5
 #define TEXT_MAX 100
 #define CONFIRM_CHAR (1u << 0)  // Unsigned ints
@@ -33,6 +26,20 @@ float ax, ay, az, gx, gy, gz, t;
 #define DEBOUNCE_MS 30      // Ignore bounces shorter than this
 #define MORSE_UNIT_MS 200   // Len of one dot
 
+typedef enum {
+  EVENT_DOT,
+  EVENT_DASH,
+  EVENT_CHAR,
+  EVENT_SPACE,
+  EVENT_SEND
+} EventType;
+
+typedef enum { GYRO_WAITING, GYRO_GOT_DATA } State;
+
+State programState = GYRO_GOT_DATA;
+
+float ax, ay, az, gx, gy, gz, t;
+
 typedef struct {
   const char *morse;
   char character;
@@ -41,6 +48,7 @@ typedef struct {
 const char dot = '.';
 const char dash = '-';
 
+static QueueHandle_t eventQueue; // buttons + gyro -> ui_task
 static TaskHandle_t hSensorTask = NULL;
 
 static const MorseCode morseLookupTable[] = {
@@ -54,43 +62,59 @@ static const MorseCode morseLookupTable[] = {
     {"..---", '2'}, {"...--", '3'}, {"....-", '4'}, {".....", '5'},
     {"-....", '6'}, {"--...", '7'}, {"---..", '8'}, {"----.", '9'},
 };
+#define MORSE_TABLE_SIZE                                                       \
+  (sizeof(morseLookupTable) / sizeof(morseLookupTable[0]))
 
 static void btn_fxn(uint gpio, uint32_t eventMask) {
   static uint32_t lastSpaceMs = 0;
-  static bool armed = false; // true after a first press, waiting for the second
-  uint32_t bit;
+  static bool double_press = false;
+  EventType event_t;
 
   if (gpio == BUTTON1) {
-    bit = CONFIRM_CHAR;
+    event_t = EVENT_CHAR;
   } else {
     uint32_t now = to_ms_since_boot(get_absolute_time());
     uint32_t diff = now - lastSpaceMs;
     if (diff < DEBOUNCE_MS) {
-      return; // button bounce
+      return;
     }
-    bit = CONFIRM_SPACE;
-    if (armed && diff < DOUBLE_PRESS_MS) {
-      bit |= CONFIRM_DOUBLE;
-      armed = false; // a third press starts a new sequence
+    if (double_press && diff < DOUBLE_PRESS_MS) {
+      event_t = EVENT_SEND;
+      double_press = false;
     } else {
-      armed = true;
+      event_t = EVENT_SPACE;
+      double_press = true;
     }
     lastSpaceMs = now;
   }
 
   BaseType_t woken = pdFALSE;
-  xTaskNotifyFromISR(hSensorTask, bit, eSetBits, &woken);
+  xQueueSendFromISR(eventQueue, &event_t, &woken);
   portYIELD_FROM_ISR(woken);
 }
 
 static const char *char_to_morse(char c) {
-  for (size_t i = 0; i < sizeof(morseLookupTable) / sizeof(morseLookupTable[0]);
-       i++) {
+  for (size_t i = 0; i < MORSE_TABLE_SIZE; i++) {
     if (morseLookupTable[i].character == c) {
       return morseLookupTable[i].morse;
     }
   }
   return NULL;
+}
+
+static char morse_to_char(const char *seq) {
+  for (size_t i = 0; i < MORSE_TABLE_SIZE; i++) {
+    if (strcmp(seq, morseLookupTable[i].morse) == 0) {
+      return morseLookupTable[i].character;
+    }
+  }
+  return '?';
+}
+
+static void signal_pulse(uint32_t ms) {
+  set_red_led_status(true);
+  vTaskDelay(pdMS_TO_TICKS(ms));
+  set_red_led_status(false);
 }
 
 static void blink_led_from_text(const char *text) {
@@ -104,14 +128,19 @@ static void blink_led_from_text(const char *text) {
       continue;
     }
     for (const char *symbol = morse_seq; *symbol != '\0'; symbol++) {
-      set_red_led_status(true);
-      vTaskDelay(pdMS_TO_TICKS((*symbol == dash ? 3 : 1) * MORSE_UNIT_MS));
-      set_red_led_status(false);
+      signal_pulse((*symbol == '-' ? 3 : 1) * MORSE_UNIT_MS);
       vTaskDelay(pdMS_TO_TICKS(MORSE_UNIT_MS));
     }
     vTaskDelay(pdMS_TO_TICKS(2 * MORSE_UNIT_MS));
   }
 }
+
+static void serial_send(const char *s) {
+  printf("%s", s);
+  fflush(stdout);
+}
+
+static int serial_getc(void) { return getchar_timeout_us(0); }
 
 static void gyro_task(void *arg) {
 
@@ -143,26 +172,26 @@ static void gyro_task(void *arg) {
     bool redraw = false;
     ICM42670_read_sensor_data(&ax, &ay, &az, &gx, &gy, &gz, &t);
     switch (programState) {
-    case WAITING:
+    case GYRO_WAITING:
       if (gz > DATA_REGISTER_TRESHOLD_DPS) {
         if (symLen < MAX_MORSE_SIZE) {
           symbols[symLen++] = dash;
           symbols[symLen] = '\0';
           redraw = true;
         }
-        programState = GOT_DATA;
+        programState = GYRO_GOT_DATA;
       } else if (gz < -DATA_REGISTER_TRESHOLD_DPS) {
         if (symLen < MAX_MORSE_SIZE) {
           symbols[symLen++] = dot;
           symbols[symLen] = '\0';
           redraw = true;
         }
-        programState = GOT_DATA;
+        programState = GYRO_GOT_DATA;
       }
       break;
-    case GOT_DATA:
+    case GYRO_GOT_DATA:
       if (gz < WAITING_TRESHOLD_DPS && gz > -WAITING_TRESHOLD_DPS) {
-        programState = WAITING;
+        programState = GYRO_WAITING;
       }
       break;
     }
@@ -227,6 +256,8 @@ int main() {
   init_button2();
   init_display();
   init_red_led();
+
+  eventQueue = xQueueCreate(16, sizeof(EventType));
 
   // Create the tasks with xTaskCreate
   BaseType_t result = xTaskCreate(
