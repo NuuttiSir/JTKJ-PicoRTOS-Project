@@ -8,10 +8,9 @@
 #include <FreeRTOS.h>
 #include <queue.h>
 #include <task.h>
-
 #include "projdefs.h"
 #include "tkjhat/sdk.h"
-
+#include "morsecode/morsecode.h"
 #define DEFAULT_STACK_SIZE 2048
 #define CDC_ITF_TX 1
 
@@ -33,27 +32,8 @@ float ax, ay, az, gx, gy, gz, t;
 #define DEBOUNCE_MS 30      // Ignore bounces shorter than this
 #define MORSE_UNIT_MS 200   // Len of one dot
 
-typedef struct {
-  const char *morse;
-  char character;
-} MorseCode;
-
-const char dot = '.';
-const char dash = '-';
 
 static TaskHandle_t hSensorTask = NULL;
-
-static const MorseCode morseLookupTable[] = {
-    {".-", 'A'},    {"-...", 'B'},  {"-.-.", 'C'},  {"-..", 'D'},
-    {".", 'E'},     {"..-.", 'F'},  {"--.", 'G'},   {"....", 'H'},
-    {"..", 'I'},    {".---", 'J'},  {"-.-", 'K'},   {".-..", 'L'},
-    {"--", 'M'},    {"-.", 'N'},    {"---", 'O'},   {".--.", 'P'},
-    {"--.-", 'Q'},  {".-.", 'R'},   {"...", 'S'},   {"-", 'T'},
-    {"..-", 'U'},   {"...-", 'V'},  {".--", 'W'},   {"-..-", 'X'},
-    {"-.--", 'Y'},  {"--..", 'Z'},  {"-----", '0'}, {".----", '1'},
-    {"..---", '2'}, {"...--", '3'}, {"....-", '4'}, {".....", '5'},
-    {"-....", '6'}, {"--...", '7'}, {"---..", '8'}, {"----.", '9'},
-};
 
 static void btn_fxn(uint gpio, uint32_t eventMask) {
   static uint32_t lastSpaceMs = 0;
@@ -105,7 +85,7 @@ static void blink_led_from_text(const char *text) {
     }
     for (const char *symbol = morse_seq; *symbol != '\0'; symbol++) {
       set_red_led_status(true);
-      vTaskDelay(pdMS_TO_TICKS((*symbol == dash ? 3 : 1) * MORSE_UNIT_MS));
+      vTaskDelay(pdMS_TO_TICKS((*symbol == MORSE_DASH ? 3 : 1) * MORSE_UNIT_MS));
       set_red_led_status(false);
       vTaskDelay(pdMS_TO_TICKS(MORSE_UNIT_MS));
     }
@@ -146,7 +126,8 @@ static void gyro_task(void *arg) {
     case WAITING:
       if (gz > DATA_REGISTER_TRESHOLD_DPS) {
         if (symLen < MAX_MORSE_SIZE) {
-          symbols[symLen++] = dash;
+          //symbols[symLen++] = dash;
+          symbols[symLen++] = MORSE_DASH;
           symbols[symLen] = '\0';
           printf("-\n");
           redraw = true;
@@ -154,7 +135,7 @@ static void gyro_task(void *arg) {
         programState = GOT_DATA;
       } else if (gz < -DATA_REGISTER_TRESHOLD_DPS) {
         if (symLen < MAX_MORSE_SIZE) {
-          symbols[symLen++] = dot;
+          symbols[symLen++] = MORSE_DASH;
           symbols[symLen] = '\0';
           printf(".\n");
           redraw = true;
