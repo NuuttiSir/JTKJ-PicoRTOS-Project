@@ -356,10 +356,23 @@ void write_multiline_text(const char *text){
   if(text == NULL){
     return;
   }
-  int initial_pos_y = 10;
+  // Variables to change the text position and scale
+  uint32_t pos_y = 10;
+  uint32_t pos_x = 0;
+  uint8_t scale = 1;
+  const char *text_str = text;
+
+  // Change the pos of text every iteration
+  char word[32];
   for(size_t  idx = 0; idx < 3; idx++ ){
-    initial_pos_y += 10;
-    write_text_xy(0,initial_pos_y,text);
+    pos_y += 10;
+    ssd1306_draw_string(&disp, pos_x,pos_y,scale,text);
+
+    //Update display
+    ssd1306_show(&disp);
+
+    //Delay for 800 milliseconds cause why not?
+    sleep_ms(800);
   }
 }
 /**

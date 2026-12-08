@@ -848,6 +848,10 @@ void write_text(const char *text);
  * Draws @p str at a predefined position and continues
  * to print the string to the next lines
  * 
+ * TODO: We should split a string into words, separated by space. 
+ * String is a char array starting with index 0 and ending on a \0 null-terminator
+ * 
+ * 
  */
 void write_multiline_text(const char *text);
 /**

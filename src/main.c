@@ -62,12 +62,13 @@ static void btn_fxn(uint gpio, uint32_t eventMask) {
 }
 static void display_task(void *arg){
   (void) arg;
-  char msg[] = "The work continues";
+  const char *msg = "Input: ";
+  uint32_t pos_x = 0;
+  uint32_t pos_y = 0;
+  uint8_t scale = 1;
   for(;;){
-    write_multiline_text(msg);
+    write_text_xy(pos_x,pos_y, msg);
     vTaskDelay(pdMS_TO_TICKS(2000));
-    clear_display();
-    vTaskDelay(pdMS_TO_TICKS(1000));
   }
 }
 
