@@ -63,15 +63,6 @@ static void btn_fxn(uint gpio, uint32_t eventMask) {
   portYIELD_FROM_ISR(woken);
 }
 
-static const char *char_to_morse(char c) {
-  for (size_t i = 0; i < sizeof(morseLookupTable) / sizeof(morseLookupTable[0]);
-       i++) {
-    if (morseLookupTable[i].character == c) {
-      return morseLookupTable[i].morse;
-    }
-  }
-  return NULL;
-}
 
 static void blink_led_from_text(const char *text) {
   for (const char *p = text; *p != '\0'; p++) {

@@ -54,6 +54,21 @@ static const MorseCode morseLookupTable[] = {
     {"-....", '6'}, {"--...", '7'}, {"---..", '8'}, {"----.", '9'},
 };
 
+/**
+ * @brief
+ * A Function that converts a morse alphabet to a ASCII char
+ * @param c A morse alphabet to be converted
+ * @return An ASCII char in success, NULL on failure
+ */
+static const char *char_to_morse(char c){
+  for (size_t i = 0; i < sizeof(morseLookupTable) / sizeof(morseLookupTable[0]);
+       i++) {
+    if (morseLookupTable[i].character == c) {
+      return morseLookupTable[i].morse;
+    }
+  }
+  return NULL;
+}
 
 
 #endif
