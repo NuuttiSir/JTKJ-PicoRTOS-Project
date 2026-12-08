@@ -128,6 +128,7 @@ target_link_libraries(${MAIN_TARGET}
         FreeRTOS-Kernel-Heap4
         TKJHAT_SDK
         morsecode
+
 )
 
 # Include libraries necessaries to control the WiFi. If you are using the internal pico LED in W model, it is also 

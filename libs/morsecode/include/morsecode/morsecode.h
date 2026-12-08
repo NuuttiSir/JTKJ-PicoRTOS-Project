@@ -10,7 +10,7 @@
 #define MORSE_DOT '.'
 #define MORSE_DASH '-'
 #define MORSE_SPACE ' '
-#define _MORSE_MAX_SYMBOL_LEN 4
+#define _MORSE_MAX_SYMBOL_LEN 5
 
 /**
  * @brief 
@@ -40,9 +40,22 @@ typedef struct {
 
 /**
  * @brief 
- * A lookup table for the morse alphabet
+ * A lookup table for the morse symbols
+ * From indexes 0-25 A-Z, from indexes 26-35 0-9
  */
-static const MorseCode morseLookupTable[] = {
+
+ static const char *morseLookupTable[] = {
+    ".-",    "-...",  "-.-.",  "-..",
+    ".",     "..-.",  "--.",   "....",
+    "..",    ".---",  "-.-",   ".-..",
+    "--",    "-.",    "---",   ".--.",
+    "--.-",  ".-.",   "...",   "-",
+    "..-",   "...-",  ".--",   "-..-",
+    "-.--",  "--..",  "-----", ".----",
+    "..---", "...--", "....-", ".....",
+    "-....", "--...", "---..", "----.",
+};
+/**static const MorseCode morseLookupTable[] = {
     {".-", 'A'},    {"-...", 'B'},  {"-.-.", 'C'},  {"-..", 'D'},
     {".", 'E'},     {"..-.", 'F'},  {"--.", 'G'},   {"....", 'H'},
     {"..", 'I'},    {".---", 'J'},  {"-.-", 'K'},   {".-..", 'L'},
@@ -52,23 +65,24 @@ static const MorseCode morseLookupTable[] = {
     {"-.--", 'Y'},  {"--..", 'Z'},  {"-----", '0'}, {".----", '1'},
     {"..---", '2'}, {"...--", '3'}, {"....-", '4'}, {".....", '5'},
     {"-....", '6'}, {"--...", '7'}, {"---..", '8'}, {"----.", '9'},
-};
+};*/
 
 /**
  * @brief
- * A Function that converts a morse alphabet to a ASCII char
+ * A Function that returns a morse alphabet to a ASCII char
  * @param c A morse alphabet to be converted
  * @return An ASCII char in success, NULL on failure
  */
-static const char *char_to_morse(char c){
-  for (size_t i = 0; i < sizeof(morseLookupTable) / sizeof(morseLookupTable[0]);
-       i++) {
-    if (morseLookupTable[i].character == c) {
-      return morseLookupTable[i].morse;
-    }
-  }
-  return NULL;
-}
+const char *char_to_morse(char c);
 
-
+/**
+ * 
+ * @brief
+ * Parses a null-terminated string representing a single morse symbol
+ * 
+ * @todo This should be done with a binary search tree
+ * 
+ * @return 
+ */
+char morse_to_char(const char *str);
 #endif

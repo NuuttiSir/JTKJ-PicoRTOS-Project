@@ -9,7 +9,7 @@
 #include <queue.h>
 #include <task.h>
 #include "projdefs.h"
-#include "tkjhat/sdk.h"
+#include <tkjhat/sdk.h>
 #include "morsecode/morsecode.h"
 #define DEFAULT_STACK_SIZE 2048
 #define CDC_ITF_TX 1
@@ -62,7 +62,16 @@ static void btn_fxn(uint gpio, uint32_t eventMask) {
   xTaskNotifyFromISR(hSensorTask, bit, eSetBits, &woken);
   portYIELD_FROM_ISR(woken);
 }
-
+static void display_task(void *arg){
+  (void) arg;
+  char msg[] = "The work continues";
+  for(;;){
+    write_text_xy(10,0,msg);
+    vTaskDelay(pdMS_TO_TICKS(5000));
+    clear_display();
+    vTaskDelay(pdMS_TO_TICKS(1000));
+  }
+}
 
 static void blink_led_from_text(const char *text) {
   for (const char *p = text; *p != '\0'; p++) {
@@ -83,7 +92,7 @@ static void blink_led_from_text(const char *text) {
     vTaskDelay(pdMS_TO_TICKS(2 * MORSE_UNIT_MS));
   }
 }
-
+/**
 static void gyro_task(void *arg) {
 
   static char symbols[MAX_MORSE_SIZE + 1] = {0};
@@ -189,7 +198,7 @@ static void gyro_task(void *arg) {
     vTaskDelay(pdMS_TO_TICKS(100));
   }
 }
-
+*/
 int main() {
 
   stdio_init_all();
@@ -201,9 +210,10 @@ int main() {
   init_button2();
   init_display();
   init_red_led();
-
+  clear_display();
+  sleep_ms(2000);
   // Create the tasks with xTaskCreate
-  BaseType_t result = xTaskCreate(
+ /** BaseType_t result = xTaskCreate(
       gyro_task,          // (en) Task function
       "sensor",           // (en) Name of the task
       DEFAULT_STACK_SIZE, // (en) Size of the stack for this task (in words).
@@ -216,7 +226,9 @@ int main() {
     printf("Sensor task creation failed\n");
     return 0;
   }
-
+  */
+  TaskHandle_t displayTask = NULL;
+  BaseType_t result = xTaskCreate(display_task, "display", DEFAULT_STACK_SIZE, NULL, 2, &displayTask);
   // Start the scheduler (never returns)
   vTaskStartScheduler();
 
