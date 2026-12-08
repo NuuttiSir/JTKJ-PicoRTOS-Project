@@ -21,8 +21,6 @@
 typedef enum { WAITING, GOT_DATA } State;
 State programState = GOT_DATA;
 
-float ax, ay, az, gx, gy, gz, t;
-
 #define MAX_MORSE_SIZE 5
 #define TEXT_MAX 100
 #define CONFIRM_CHAR (1u << 0)  // Unsigned ints
@@ -66,12 +64,13 @@ static void display_task(void *arg){
   (void) arg;
   char msg[] = "The work continues";
   for(;;){
-    write_text_xy(10,0,msg);
-    vTaskDelay(pdMS_TO_TICKS(5000));
+    write_multiline_text(msg);
+    vTaskDelay(pdMS_TO_TICKS(2000));
     clear_display();
     vTaskDelay(pdMS_TO_TICKS(1000));
   }
 }
+
 
 static void blink_led_from_text(const char *text) {
   for (const char *p = text; *p != '\0'; p++) {

@@ -352,6 +352,16 @@ void write_text(const char *text) {
   sleep_ms(800);
 }
 
+void write_multiline_text(const char *text){
+  if(text == NULL){
+    return;
+  }
+  int initial_pos_y = 10;
+  for(size_t  idx = 0; idx < 3; idx++ ){
+    initial_pos_y += 10;
+    write_text_xy(0,initial_pos_y,text);
+  }
+}
 /**
  * @brief Put a pixel with bounds checking (no immediate display update).
  *

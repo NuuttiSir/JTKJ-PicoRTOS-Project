@@ -844,6 +844,13 @@ void init_display(void);
 void write_text(const char *text);
 
 /**
+ * @brief
+ * Draws @p str at a predefined position and continues
+ * to print the string to the next lines
+ * 
+ */
+void write_multiline_text(const char *text);
+/**
  * @brief Write a text string starting at (x0, y0).
  *
  * Renders @p text into the off-screen buffer at position (x0,y0) with
